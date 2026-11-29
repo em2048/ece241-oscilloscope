@@ -11,7 +11,7 @@ module col_tick (clk, resetn, tb, tick);
 	always @ (*) begin
 		case (tb)
 			2'b00: wrap = 18'd25000;
-			2'b01: wrap = 18'd50000;
+			2'b01: wrap = 18'd50000; //1ms/div
 			2'b10: wrap = 18'd100000;
 			default: wrap = 18'd250000;
 		endcase

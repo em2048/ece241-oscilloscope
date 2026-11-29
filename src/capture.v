@@ -1,12 +1,13 @@
 // Records one screen (624 samples) into a circular buffer so the trigger sample is column 312
 // tracks max/min for Vpp and auto level
+// done = 1 in HOLD: trace_draw reads the buffer, then pulses draw_done so the next capture can start
+module capture (clk, resetn, tick, ch0, crossing, freeze, rd_col, rd_data, trigd, max_l, min_l, draw_done, done);
 
-module capture (clk, resetn, tick, ch0, crossing, freeze, rd_col, rd_data, trigd, max_l, min_l);
-
-	input clk, resetn, tick, crossing, freeze;
+	input clk, resetn, tick, crossing, freeze, draw_done;
 	input [11:0] ch0;
 	input [9:0] rd_col;
 	output [11:0] rd_data; //read data out from ram
+	output done; //capture finished and held for drawing
 	output reg trigd;
 	output reg [11:0] max_l, min_l;
 
@@ -17,6 +18,7 @@ module capture (clk, resetn, tick, ch0, crossing, freeze, rd_col, rd_data, trigd
 	reg [8:0] cnt;
 	reg [21:0] tcount;
 	reg [11:0] cur_max, cur_min;
+	reg drawn; //trace_draw has finished drawing this capture
 
 	wire writing, timeout; //timeout is a forced trigger to ensure minimum number of measurements per second/recorrect incorrect trigger --> ~9meas/s at 5ms/div worst case
 	wire [9:0] start, rd_addr;
@@ -34,9 +36,10 @@ module capture (clk, resetn, tick, ch0, crossing, freeze, rd_col, rd_data, trigd
 			tcount <= 22'd0;
 			cur_max <= 12'd0; //min voltage possible
 			cur_min <= 12'd4095; //max voltage possible
-			max_l <= 12'd0;
-			min_l <= 12'd0;
+			max_l <= 12'd2048; //mid-scale until the first capture, so the first auto level is 2048 (and Vpp is 0)
+			min_l <= 12'd2048;
 			trigd <= 1'b0;
+			drawn <= 1'b0;
 		end
 		else begin
 			if (writing) begin //only during fill states. counts up wptr and wraps around
@@ -49,12 +52,11 @@ module capture (clk, resetn, tick, ch0, crossing, freeze, rd_col, rd_data, trigd
 
 			case (state)
 				ARM: begin
-					max_l <= cur_max;
-					min_l <= cur_min;
 					cur_max <= 12'd0;
 					cur_min <= 12'd4095;
 					cnt <= 9'd0;
 					tcount <= 22'd0;
+					drawn <= 1'b0;
 					state <= PREFILL;
 				end
 				PREFILL: begin
@@ -86,7 +88,11 @@ module capture (clk, resetn, tick, ch0, crossing, freeze, rd_col, rd_data, trigd
 					end
 				end
 				HOLD: begin
-					if (~freeze)
+					max_l <= cur_max; //max/min of the capture being held (and drawn)
+					min_l <= cur_min;
+					if (draw_done)
+						drawn <= 1'b1; //drawn holds draw_done until unfrozen
+					if ((drawn | draw_done) & ~freeze) //wait until drawn and not frozen
 						state <= ARM;
 				end
 				default: state <= ARM; //never happens
@@ -94,10 +100,12 @@ module capture (clk, resetn, tick, ch0, crossing, freeze, rd_col, rd_data, trigd
 		end
 	end
 
-    //needed code for reading out of ram for later
-	// assign start = (trig_addr >= 10'd312) ? trig_addr - 10'd312 : trig_addr + 10'd312; //find oldest sample, which is 312 samples before trigger
-	// assign rsum = {1'b0, start} + {1'b0, rd_col}; //col c is c slots after start
-	// assign rd_addr = (rsum >= 11'd624) ? rsum - 11'd624 : rsum[9:0]; // wrap r_sum around 624
+	assign done = (state == HOLD);
+
+	//reading out of ram in time order: column 0 = oldest sample, column 312 = trigger
+	assign start = (trig_addr >= 10'd312) ? trig_addr - 10'd312 : trig_addr + 10'd312; //find oldest sample, which is 312 samples before trigger
+	assign rsum = {1'b0, start} + {1'b0, rd_col}; //col c is c slots after start
+	assign rd_addr = (rsum >= 11'd624) ? rsum - 11'd624 : rsum[9:0]; // wrap r_sum around 624
 
 	sample_ram ram (clk, writing, wptr, ch0, rd_addr, rd_data); //write to ram
 
