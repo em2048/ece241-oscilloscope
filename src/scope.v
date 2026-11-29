@@ -79,7 +79,7 @@ module scope (CLOCK_50, KEY, LEDR, SW, HEX0, HEX1, HEX2, HEX3, ADC_SCLK, ADC_CS_
 		.VGA_CLK(VGA_CLK));
 		defparam VGA.RESOLUTION = "640x480";
 		defparam VGA.COLOR_DEPTH = 3;
-		defparam VGA.BACKGROUND_IMAGE = "mif/background.mif"; // custom 640x480 3-bit .mif (307200 words)
+		defparam VGA.BACKGROUND_IMAGE = "mif/border_640_3.mif"; // white border, shown when DC mode is off
 	
 endmodule
 
@@ -166,7 +166,7 @@ module dc_graph (clock, resetn, enable, sample, x, y, color, write);
 		if (gy >= 9'd352 && gy <= 9'd371) begin label_digit = 3'd1; label_row = (gy - 9'd352) >> 2; end // bottom label 
 		else if (gy >= 9'd235 && gy <= 9'd254) begin label_digit = 3'd2; label_row = (gy - 9'd235) >> 2; end 
 		else if (gy >= 9'd118 && gy <= 9'd137) begin label_digit = 3'd3; label_row = (gy - 9'd118) >> 2; end
-		else if (gy >= 9'd1 && gy <= 9'd20) begin label_digit = 3'd4; label_row = (gy - 9'd1) >> 2; end // top label
+		else if (gy >= 9'd12 && gy <= 9'd31) begin label_digit = 3'd4; label_row = (gy - 9'd12) >> 2; end // top label, below the border
 		else label_here = 1'b0; // no label 
 	end
 
@@ -186,8 +186,8 @@ module dc_graph (clock, resetn, enable, sample, x, y, color, write);
 
 	// offset to account for the label width and height on the screen
 	// (>> 2 turns a pixel offset into a glyph column, since each glyph pixel is 4 wide)
-	wire [4:0] idx_d = label_row * 3 + ((gx - 10'd4) >> 2); // digit occupies x 4-15
-	wire [4:0] idx_v = label_row * 3 + ((gx - 10'd20) >> 2); // V occupies x 20-31
+	wire [4:0] idx_d = label_row * 3 + ((gx - 10'd12) >> 2); // digit occupies x 12-23
+	wire [4:0] idx_v = label_row * 3 + ((gx - 10'd28) >> 2); // V occupies x 28-39
 
 	
 	reg label_pix;
@@ -196,28 +196,18 @@ module dc_graph (clock, resetn, enable, sample, x, y, color, write);
 	always @ (*) begin
 		label_pix = 1'b0;
 		if (label_here) begin
-			if (gx >= 10'd4 && gx <= 10'd15) label_pix = digit_pat[14 - idx_d];
-			else if (gx >= 10'd20 && gx <= 10'd31) label_pix = v_pat[14 - idx_v];
+			if (gx >= 10'd12 && gx <= 10'd23) label_pix = digit_pat[14 - idx_d];
+			else if (gx >= 10'd28 && gx <= 10'd39) label_pix = v_pat[14 - idx_v];
 		end
 	end
 
-	// this basically makes priority for margin labels W, then trace G, then gridlines B, then blank
-	wire [2:0] pix_color = (gx < MARGIN) ? (label_pix ? 3'b111 : 3'b000) : in_span ? 3'b010 : is_grid ? 3'b001 : 3'b000;
+	// white border, same pixels as border_640_3.mif
+	wire is_border = (((gx == 10'd8) || (gx == 10'd632)) && (gy >= 9'd8) && (gy <= 9'd472)) ||
+	                 (((gy == 9'd8) || (gy == 9'd472)) && (gx >= 10'd8) && (gx <= 10'd632));
 
-	// copy of the background image, so the graph can redraw it behind the trace
-	(* ram_init_file = "mif/background.mif" *) reg [2:0] bg [0:307199];
-
-	wire [18:0] bg_addr = gy * 19'd640 + gx;
-
-	// first pipeline stage, lines up with the 1 cycle memory read
-	reg [2:0] bg_q, fg_q;
-	reg [9:0] x_q;
-	reg [8:0] y_q;
-	reg write_q;
-
-	always @ (posedge clock) begin
-		bg_q <= bg[bg_addr];
-	end
+	// priority: margin labels and border W, then trace G, then gridlines B, then border W, then blank
+	wire [2:0] pix_color = (gx < MARGIN) ? ((label_pix || is_border) ? 3'b111 : 3'b000) :
+	                       in_span ? 3'b010 : is_grid ? 3'b001 : is_border ? 3'b111 : 3'b000;
 
 	always @ (posedge clock) begin
 		if (!resetn) begin
@@ -227,22 +217,14 @@ module dc_graph (clock, resetn, enable, sample, x, y, color, write);
 			gy <= 9'd0;
 			timer <= 24'd0;
 			shift_pending <= 1'b0;
-			write_q <= 1'b0;
 			write <= 1'b0;
 		end
 		else begin
-			// stage 1: line up with the memory read
-			x_q <= gx;
-			y_q <= gy;
-			fg_q <= pix_color;
-			write_q <= enable;
-
-			// stage 2: registered outputs to the VGA adapter
-			// black in fg_q means "show the background"
-			x <= x_q;
-			y <= y_q;
-			color <= (fg_q != 3'b000) ? fg_q : bg_q;
-			write <= write_q;
+			// registered outputs to the VGA adapter
+			x <= gx;
+			y <= gy;
+			color <= pix_color;
+			write <= enable;
 
 			// scroll step every SHIFT_TICKS cycles
 			if (timer >= SHIFT_TICKS) begin
