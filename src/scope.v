@@ -1,13 +1,14 @@
-// Milestone 2: reading input from the ADC module + DC measuring mode (scrolling graph)
+// dc_mode = roll mode
+// ac_mode = trigger mode
  
-module scope (CLOCK_50, KEY, LEDR, SW, HEX0, HEX1, HEX2, ADC_SCLK, ADC_CS_N, ADC_DOUT, ADC_DIN,VGA_R, VGA_G, VGA_B,VGA_HS, VGA_VS, VGA_BLANK_N, VGA_SYNC_N, VGA_CLK);
+module scope (CLOCK_50, KEY, LEDR, SW, HEX0, HEX1, HEX2, HEX3, HEX4, ADC_SCLK, ADC_CS_N, ADC_DOUT, ADC_DIN,VGA_R, VGA_G, VGA_B,VGA_HS, VGA_VS, VGA_BLANK_N, VGA_SYNC_N, VGA_CLK);
 	
 	input CLOCK_50;
 	input [1:0] KEY;
-	input [1:0] SW;
+	input [9:0] SW;
 	
-	output [0:0] LEDR;
-	output [6:0] HEX0, HEX1, HEX2;
+	output [9:0] LEDR;
+	output [6:0] HEX0, HEX1, HEX2, HEX3, HEX4;
 	
 	// External ADC SPI lines
 	output wire ADC_SCLK; // CLK
@@ -31,32 +32,107 @@ module scope (CLOCK_50, KEY, LEDR, SW, HEX0, HEX1, HEX2, ADC_SCLK, ADC_CS_N, ADC
 	wire [2:0] vga_color;
 	wire vga_write;
 	
-	assign reset = ~KEY[0]; // active high reset for the ADC
-	
 	// SW[0] selects DC measuring mode, LEDR[0] shows that the mode is active
 	assign dc_mode = SW[0];
 	assign LEDR[0] = dc_mode;
+
+	// DC mode hex digits (ch0 in hex)
+	wire [6:0] dc_hex0, dc_hex1, dc_hex2;
+
+	// AC mode
+	wire ac_resetn;
+	reg [2:0] trig_sw_sync, trig_sw_prev; // trigger switches {SW[8], SW[4:3]}, synchronised and delayed
+	wire trig_changed;
+	wire tick, crossing, trigd, done, draw_done;
+	wire [11:0] level, rd_data, max_l, min_l, mid;
+	wire [12:0] mm_sum;
+	wire [9:0] rd_col;
+	wire [15:0] vpp_mv, freq, ac_value;
+	wire [19:0] digits;
+	wire [6:0] ac_hex0, ac_hex1, ac_hex2, ac_hex3, ac_hex4;
+	wire [9:0] ac_x;
+	wire [8:0] ac_y;
+	wire [2:0] ac_color;
+	wire ac_write;
+
+	// pixel writes that go to the VGA adapter (DC graph or AC trace)
+	wire [9:0] out_x;
+	wire [8:0] out_y;
+	wire [2:0] out_color;
+	wire out_write;
+	
+	assign reset = ~KEY[0]; // active high reset for the ADC
+
+	assign LEDR[1] = ~dc_mode & trigd;
+	assign LEDR[8:2] = 7'b0000000;
+	assign LEDR[9] = ~dc_mode & SW[9];
 	
 	ADC adc1 (CLOCK_50, ADC_SCLK, ADC_CS_N, ADC_DOUT, ADC_DIN,
 				 ch0, ch1, ch2, ch3, ch4, ch5, ch6, ch7, reset);
 	
  
-	hex_decoder u1 (ch0[3:0], HEX0);
-	hex_decoder u2 (ch0[7:4], HEX1);
-	hex_decoder u3 (ch0[11:8], HEX2);
+	hex_decoder u1 (ch0[3:0], dc_hex0);
+	hex_decoder u2 (ch0[7:4], dc_hex1);
+	hex_decoder u3 (ch0[11:8], dc_hex2);
 	
 	// scrolling voltage graph, only active in DC mode
 	dc_graph g1 (CLOCK_50, KEY[0], dc_mode, ch0, vga_x, vga_y, vga_color, vga_write);
 	
 	// with the ones above using dc_mode as the select.
+
+
+	// AC mode: held in reset while in DC mode
+	assign ac_resetn = KEY[0] & ~dc_mode;
+
+	col_tick ct (CLOCK_50, ac_resetn, SW[6:5], tick);
+	trig_level tl (SW[8], SW[4:3], max_l, min_l, level);
+	edge_detect ed (CLOCK_50, ac_resetn, tick, ch0, level, crossing);
+	capture cap (CLOCK_50, ac_resetn, tick, ch0, crossing, SW[9], rd_col, rd_data, trigd, max_l, min_l, draw_done, done);
+	vpp_calc vc (max_l, min_l, vpp_mv);
+
+
+	// restart the frequency window whenever the trigger level switches change to fix freq count
+	always @ (posedge CLOCK_50) begin
+		trig_sw_sync <= {SW[8], SW[4:3]};
+		trig_sw_prev <= trig_sw_sync;
+	end
+	assign trig_changed = (trig_sw_sync != trig_sw_prev);
+
+	freq_counter fc (CLOCK_50, ac_resetn, crossing, SW[9], freq, trig_changed);
+
+	assign mm_sum = {1'b0, max_l} + {1'b0, min_l};
+	assign mid = mm_sum[12:1]; // middle of the held capture, drawn on the centre line
+	trace_draw td (CLOCK_50, ac_resetn, done, rd_data, mid, rd_col, ac_x, ac_y, ac_color, ac_write, draw_done);
+
+	assign ac_value = SW[7] ? freq : vpp_mv;
+	bin2bcd bb (CLOCK_50, ac_resetn, ac_value, digits);
+	hex_decoder u4 (digits[3:0], ac_hex0);
+	hex_decoder u5 (digits[7:4], ac_hex1);
+	hex_decoder u6 (digits[11:8], ac_hex2);
+	hex_decoder u7 (digits[15:12], ac_hex3);
+	hex_decoder u8 (digits[19:16], ac_hex4);
+
+	// with the ones above using dc_mode as the select.
+	assign HEX0 = dc_mode ? dc_hex0 : ac_hex0;
+	assign HEX1 = dc_mode ? dc_hex1 : ac_hex1;
+	assign HEX2 = dc_mode ? dc_hex2 : ac_hex2;
+	//hexes unused by dc_mode
+	assign HEX3 = dc_mode ? 7'b1111111 : ac_hex3;
+	assign HEX4 = dc_mode ? 7'b1111111 : ac_hex4;
+
+	assign out_x = dc_mode ? {2'b00, vga_x} : ac_x;
+	assign out_y = dc_mode ? {2'b00, vga_y} : ac_y;
+	assign out_color = dc_mode ? vga_color : ac_color;
+	assign out_write = dc_mode ? vga_write : ac_write;
+	
 	
 	vga_adapter VGA (
 		.resetn(KEY[0]),
 		.clock(CLOCK_50),
-		.color(vga_color),
-		.x(vga_x),
-		.y(vga_y),
-		.write(vga_write),
+		.color(out_color),
+		.x(out_x),
+		.y(out_y),
+		.write(out_write),
 		.VGA_R(VGA_R),
 		.VGA_G(VGA_G),
 		.VGA_B(VGA_B),
@@ -65,9 +141,9 @@ module scope (CLOCK_50, KEY, LEDR, SW, HEX0, HEX1, HEX2, ADC_SCLK, ADC_CS_N, ADC
 		.VGA_BLANK_N(VGA_BLANK_N),
 		.VGA_SYNC_N(VGA_SYNC_N),
 		.VGA_CLK(VGA_CLK));
-		defparam VGA.RESOLUTION = "160x120";
+		defparam VGA.RESOLUTION = "640x480";
 		defparam VGA.COLOR_DEPTH = 3;
-		defparam VGA.BACKGROUND_IMAGE = "mif/black_160_3.mif";
+		defparam VGA.BACKGROUND_IMAGE = "mif/border_640_3.mif";
 	
 endmodule
 
