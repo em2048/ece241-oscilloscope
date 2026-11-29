@@ -67,7 +67,7 @@ module scope (CLOCK_50, KEY, LEDR, SW, HEX0, HEX1, HEX2, ADC_SCLK, ADC_CS_N, ADC
 		.VGA_CLK(VGA_CLK));
 		defparam VGA.RESOLUTION = "640x480";
 		defparam VGA.COLOR_DEPTH = 3;
-		defparam VGA.BACKGROUND_IMAGE = "mif/black_640_3.mif"; // all-black 640x480 3-bit .mif (307200 words) is needed
+		defparam VGA.BACKGROUND_IMAGE = "mif/border_640_3.mif"; // all-black 640x480 3-bit .mif (307200 words) is needed
 	
 endmodule
 
