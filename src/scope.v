@@ -109,12 +109,12 @@ endmodule
 
 module dc_graph (clock, resetn, enable, sample, x, y, color, write);
 
-	// time window shown = 592 * SHIFT_TICKS / 50 MHz, about 5.9 s (10 ms per step)
+	// time window shown = 565 * SHIFT_TICKS / 50 MHz, about 5.65 s (10 ms per step)
 	
 	parameter SHIFT_TICKS = 24'd500000;
 
-	localparam MARGIN = 10'd40; // columns 0-39 hold the voltage labels
-	localparam GRAPH_R = 10'd631; // last graph column, just inside the right border (graph is x = 40-631)
+	localparam MARGIN = 10'd56; // first graph column, labels are to the left of it
+	localparam GRAPH_R = 10'd620; // last graph column (graph is x = 56-620)
 
 	input clock, resetn, enable;
 	input [11:0] sample;
@@ -123,16 +123,16 @@ module dc_graph (clock, resetn, enable, sample, x, y, color, write);
 	output reg [2:0] color;
 	output reg write;
 
-	reg [8:0] hist [0:591]; // hist[0] = oldest (left), hist[591] = newest (right)
+	reg [8:0] hist [0:564]; // hist[0] = oldest (left), hist[564] = newest (right)
 	reg [9:0] gx;           // pixel currently being drawn (x,y) = (gx, gy)
 	reg [8:0] gy;
 	reg [23:0] timer;
 	reg shift_pending;
 	integer k;
 
-	// map the 12 bit sample to rows 471 (0) up to 9 (4095), inside the border
-	wire [20:0] scaled = sample * 9'd463;           // 463 rows of height
-	wire [8:0] new_y = 9'd471 - (scaled >> 12);     // Flip so larger voltage is higher on the screen
+	// map the 12 bit sample to rows 456 (0) up to 24 (4095), centred in the border
+	wire [20:0] scaled = sample * 9'd433;           // 433 rows of height
+	wire [8:0] new_y = 9'd456 - (scaled >> 12);     // Flip so larger voltage is higher on the screen
 
 
 	// Is it a trace pixel?
@@ -148,10 +148,10 @@ module dc_graph (clock, resetn, enable, sample, x, y, color, write);
 
 
 	// Is it a gridline pixel?
-	// (rows for 1V 2V 3V 4V = 471 - (mV * 463 / 4096) = 358, 245, 132, 19)
+	// (rows for 1V 2V 3V 4V = 456 - (mV * 433 / 4096) = 351, 245, 139, 34)
 	
 	wire is_grid = (gx <= GRAPH_R) &&
-	               ((gy == 9'd358) || (gy == 9'd245) || (gy == 9'd132) || (gy == 9'd19));
+	               ((gy == 9'd351) || (gy == 9'd245) || (gy == 9'd139) || (gy == 9'd34));
 
 	// voltage labels 1V 2V 3V 4V in the left margin (3x5 height)
 	// (each pixel of the 3x5 glyph is drawn as a 4x4 block, so a label is 12x20 pixels)
@@ -165,10 +165,10 @@ module dc_graph (clock, resetn, enable, sample, x, y, color, write);
 		label_here = 1'b1;
 		label_digit = 3'd0;
 		label_row = 3'd0;
-		if (gy >= 9'd348 && gy <= 9'd367) begin label_digit = 3'd1; label_row = (gy - 9'd348) >> 2; end // bottom label 
+		if (gy >= 9'd341 && gy <= 9'd360) begin label_digit = 3'd1; label_row = (gy - 9'd341) >> 2; end // bottom label 
 		else if (gy >= 9'd235 && gy <= 9'd254) begin label_digit = 3'd2; label_row = (gy - 9'd235) >> 2; end 
-		else if (gy >= 9'd122 && gy <= 9'd141) begin label_digit = 3'd3; label_row = (gy - 9'd122) >> 2; end
-		else if (gy >= 9'd9 && gy <= 9'd28) begin label_digit = 3'd4; label_row = (gy - 9'd9) >> 2; end // top label
+		else if (gy >= 9'd129 && gy <= 9'd148) begin label_digit = 3'd3; label_row = (gy - 9'd129) >> 2; end
+		else if (gy >= 9'd24 && gy <= 9'd43) begin label_digit = 3'd4; label_row = (gy - 9'd24) >> 2; end // top label
 		else label_here = 1'b0; // no label 
 	end
 
@@ -188,8 +188,8 @@ module dc_graph (clock, resetn, enable, sample, x, y, color, write);
 
 	// offset to account for the label width and height on the screen
 	// (>> 2 turns a pixel offset into a glyph column, since each glyph pixel is 4 wide)
-	wire [4:0] idx_d = label_row * 3 + ((gx - 10'd12) >> 2); // digit occupies x 12-23
-	wire [4:0] idx_v = label_row * 3 + ((gx - 10'd28) >> 2); // V occupies x 28-39
+	wire [4:0] idx_d = label_row * 3 + ((gx - 10'd20) >> 2); // digit occupies x 20-31
+	wire [4:0] idx_v = label_row * 3 + ((gx - 10'd36) >> 2); // V occupies x 36-47
 
 	
 	reg label_pix;
@@ -198,8 +198,8 @@ module dc_graph (clock, resetn, enable, sample, x, y, color, write);
 	always @ (*) begin
 		label_pix = 1'b0;
 		if (label_here) begin
-			if (gx >= 10'd12 && gx <= 10'd23) label_pix = digit_pat[14 - idx_d];
-			else if (gx >= 10'd28 && gx <= 10'd39) label_pix = v_pat[14 - idx_v];
+			if (gx >= 10'd20 && gx <= 10'd31) label_pix = digit_pat[14 - idx_d];
+			else if (gx >= 10'd36 && gx <= 10'd47) label_pix = v_pat[14 - idx_v];
 		end
 	end
 
@@ -213,8 +213,8 @@ module dc_graph (clock, resetn, enable, sample, x, y, color, write);
 
 	always @ (posedge clock) begin
 		if (!resetn) begin
-			for (k = 0; k < 592; k = k + 1)
-				hist[k] <= 9'd471; // start flat at 0 V
+			for (k = 0; k < 565; k = k + 1)
+				hist[k] <= 9'd456; // start flat at 0 V
 			gx <= 10'd0;
 			gy <= 9'd0;
 			timer <= 24'd0;
@@ -244,9 +244,9 @@ module dc_graph (clock, resetn, enable, sample, x, y, color, write);
 						gx <= 10'd0;
 						// finished a full redraw: apply the scroll now so the picture never changes mid-frame
 						if (shift_pending) begin
-							for (k = 0; k < 591; k = k + 1)
+							for (k = 0; k < 564; k = k + 1)
 								hist[k] <= hist[k + 1];
-							hist[591] <= new_y;
+							hist[564] <= new_y;
 							shift_pending <= 1'b0;
 						end
 					end
