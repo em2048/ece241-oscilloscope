@@ -103,9 +103,9 @@ module capture (clk, resetn, tick, ch0, crossing, freeze, rd_col, rd_data, trigd
 	assign done = (state == HOLD);
 
 	//reading out of ram in time order: column 0 = oldest sample, column 312 = trigger
-	assign start = (trig_addr >= 10'd312) ? trig_addr - 10'd312 : trig_addr + 10'd312; //find oldest sample, which is 312 samples before trigger
+	assign start = (trig_addr >= 10'd312) ? trig_addr - 10'd312 : trig_addr + 10'd312; //oldest sample is 312 samples before trigger
 	assign rsum = {1'b0, start} + {1'b0, rd_col}; //col c is c slots after start
-	assign rd_addr = (rsum >= 11'd624) ? rsum - 11'd624 : rsum[9:0]; // wrap r_sum around 624
+	assign rd_addr = (rsum >= 11'd624) ? rsum - 11'd624 : rsum[9:0]; // wrap r_sum around 624, else keep lower 10 bits (623range)
 
 	sample_ram ram (clk, writing, wptr, ch0, rd_addr, rd_data); //write to ram
 

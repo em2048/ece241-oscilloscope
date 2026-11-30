@@ -10,3 +10,4 @@ transcript
 *.bak
 c5_pin_model_dump.txt
 PLLJ_PLLSPE_INFO.txt
+.vscode/

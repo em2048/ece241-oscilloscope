@@ -1,7 +1,4 @@
-// dotted white 12 x 8 grid, solid white left/top border (x = 8, y = 8), black elsewhere
-// grid lines every 52 px across (x = 60, 112, ... 580) and 58 px down (y = 66, 124, ... 414)
-// every 4th pixel along a line is drawn for dotted lines
-
+// job: given x,y output the correct color for lines and borders
 module grid (x, y, color);
 
 	input [9:0] x;
@@ -19,8 +16,8 @@ module grid (x, y, color);
 
 	assign dot = (vline & (y[1:0] == 2'd0)) | (hline & (x[1:0] == 2'd0));
 
-	assign border = (x == 10'd8) | (y == 9'd8); // right/bottom border is in the .mif
+	assign border = (x == 10'd8) | (y == 9'd8); // right/bottom border is in the .mif, but left gets overwritten
 
-	assign color = (border | dot) ? 3'b111 : 3'b000;
+	assign color = (border | dot) ? 3'b111 : 3'b000; //white or black
 
 endmodule

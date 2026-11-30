@@ -36,7 +36,7 @@ module scope (CLOCK_50, KEY, LEDR, SW, HEX0, HEX1, HEX2, HEX3, HEX4, ADC_SCLK, A
 
 	// AC mode
 	wire ac_resetn;
-	reg [2:0] trig_sw_sync, trig_sw_prev; // trigger switches {SW[8], SW[4:3]}, synchronised and delayed
+	reg [2:0] trig_sw_sync, trig_sw_prev; 
 	wire trig_changed;
 	wire tick, crossing, trigd, done, draw_done;
 	wire [11:0] level, rd_data, max_l, min_l, mid;
@@ -113,7 +113,8 @@ module scope (CLOCK_50, KEY, LEDR, SW, HEX0, HEX1, HEX2, HEX3, HEX4, ADC_SCLK, A
 	trace_draw td (CLOCK_50, ac_resetn, done, rd_data, mid, rd_col, ac_x, ac_y, ac_color, ac_write, draw_done);
 
 	assign ac_value = SW[7] ? freq : vpp_mv;
-	bin2bcd bb (CLOCK_50, ac_resetn, ac_value, digits);
+	bin_to_bcd16 bb (ac_value, digits); //16-bit bin2bcd
+	//hex_decoders
 	hex_decoder u5 (digits[3:0], ac_hex0);
 	hex_decoder u6 (digits[7:4], ac_hex1);
 	hex_decoder u7 (digits[11:8], ac_hex2);

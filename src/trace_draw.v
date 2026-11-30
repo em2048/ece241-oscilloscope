@@ -1,10 +1,9 @@
 // draws on the grid area column by column
-//area is x = 8..631, y = 8..471 
-// The right and bottom border (x = 632, y = 472) come from the background .mif and are never written,
-// the left and top border (x = 8, y = 8) are redrawn solid white by grid.v.
+// area is x = 8..631, y = 8..471 
+// grab the correct color from grid.v
 // each sample is joined to the previous column's with a vertical line
 // pulses draw_done when the area is finished
-// Vertical scale - 5 V/div = 58 px per 1000 codes(5V/5V = 1V), trace centred on y = 240 at mid = (max + min) / 2
+// vertical scale - 5 V/div = 58 px per 1000 codes(5V/5V = 1V), trace centred on y = 240 at mid = (max + min) / 2
 
 module trace_draw (clk, resetn, done, rd_data, mid, rd_col, x, y, color, write, draw_done);
 
@@ -31,12 +30,13 @@ module trace_draw (clk, resetn, done, rd_data, mid, rd_col, x, y, color, write, 
 	wire [2:0] grid_color;
 	wire in_span;
 
-	// row = (rd_data - mid) x 119 / 2048 = 0.058 rows per code (58 px per 1000 codes), clamped inside the border
+	// row = (rd_data - mid) x 119 / 2048 = 0.058 rows per code (58 px per 1000 codes) for 5V/div
 	assign diff = $signed({1'b0, rd_data}) - $signed({1'b0, mid});
 	assign prod = diff * 8'sd119;
 	assign row = prod >>> 11;
-	assign crow = (row > 21'sd231) ? 21'sd231 : ((row < -21'sd231) ? -21'sd231 : row);
-	assign y_new = 9'd240 - crow[8:0]; // higher voltage = higher on screen; 240 +- 231 = 9..471
+
+	assign crow = (row > 21'sd231) ? 21'sd231 : ((row < -21'sd231) ? -21'sd231 : row); //limits to +/- 231 px to clamp to border (crowskie)
+	assign y_new = 9'd240 - crow[8:0]; // higher voltage --> higher on screen --> 240 +- 231 = 9..471
 
 	assign rd_col = xx - 10'd8; // capture columns 0-623
 
@@ -53,7 +53,7 @@ module trace_draw (clk, resetn, done, rd_data, mid, rd_col, x, y, color, write, 
 		end
 		else begin
 			if (!done)
-				drew <= 1'b0; // capture moved on, so the next one can be drawn
+				drew <= 1'b0; // capture leaves hold --> allow next capture to be drawn
 			case (state)
 				IDLE: begin
 					xx <= 10'd8;
@@ -61,10 +61,10 @@ module trace_draw (clk, resetn, done, rd_data, mid, rd_col, x, y, color, write, 
 					if (done & ~drew)
 						state <= FETCH;
 				end
-				FETCH: state <= CALC; // sample_ram reads rd_col's slot on this clock
+				FETCH: state <= CALC; // sample_ram reads rd_col's slot on this clock into rd_data
 				CALC: begin
 					ny <= y_new;
-					if (xx == 10'd8) begin // first column: nothing to join to
+					if (xx == 10'd8) begin // first column, no need to join to previous column
 						top <= y_new;
 						bot <= y_new;
 					end

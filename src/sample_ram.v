@@ -12,7 +12,7 @@ module sample_ram (clk, wr_en, wr_addr, wr_data, rd_addr, rd_data);
 	always @ (posedge clk) begin
 		if (wr_en)
 			mem[wr_addr] <= wr_data;
-		rd_data <= mem[rd_addr];
+		rd_data <= mem[rd_addr]; //rd_data holds mem at rd_addr
 	end
 
 endmodule
