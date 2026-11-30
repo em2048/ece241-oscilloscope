@@ -150,7 +150,7 @@ module scope (CLOCK_50, KEY, LEDR, SW, HEX0, HEX1, HEX2, HEX3, HEX4, ADC_SCLK, A
 		.VGA_CLK(VGA_CLK));
 		defparam VGA.RESOLUTION = "640x480";
 		defparam VGA.COLOR_DEPTH = 3;
-		defparam VGA.BACKGROUND_IMAGE = "mif/border_640_3.mif"; // white border, shown when DC mode is off
+		defparam VGA.BACKGROUND_IMAGE = "border_640_3.mif"; // white border, shown when DC mode is off
 	
 endmodule
 
