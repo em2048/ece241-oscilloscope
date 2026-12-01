@@ -1,6 +1,6 @@
 # ece241-oscilloscope
  
-DE1-SoC FPGA Oscilloscope — ECE241 final project by Emma Luo and Tristan Dermody!
+DE1-SoC FPGA Oscilloscope
  
 A two-mode digital oscilloscope built on the DE1-SoC board. It reads a signal through the on-board LTC2308 ADC, draws it on a 640 x 480 VGA monitor, and shows measurements on the HEX displays.
  
