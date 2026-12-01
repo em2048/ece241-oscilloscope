@@ -185,16 +185,16 @@ module scope (CLOCK_50, KEY, LEDR, SW, HEX0, HEX1, HEX2, HEX3, HEX4, ADC_SCLK, A
 	reg test_out = 1'b0;
 
 	always @(posedge CLOCK_50) begin
-		// square wave: toggle every 0.5 s
-		if (test_count == 25'd24999999) begin
+		// square wave: toggle every 10 ms (50 hz)
+		if (test_count == 25'd499999) begin
 			test_count <= 25'd0;
 			test_square <= ~test_square;
 		end
 		else
 			test_count <= test_count + 1'b1;
 
-		// sine wave: 64 steps per second, 781250 cycles per step
-		if (step_count == 20'd781249) begin
+		// sine wave: 64 steps per 20 ms (50 Hz), 15625 cycles per step
+		if (step_count == 20'd15624) begin
 			step_count <= 20'd0;
 			phase <= phase + 1'b1;
 		end
