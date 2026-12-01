@@ -116,7 +116,7 @@ At 50 Hz it is meant for AC mode. Use 5 ms/div (SW[6:5] = 11) to see 3 cycles, o
 | Input range | 0 to 4 V | 0 to 20 V |
 | Vertical scale | 1 V gridlines | 5 V/div |
 | Time window | ~5.6 s, scrolling | 6 to 60 ms (0.5 to 5 ms/div) |
-| Frequency range | DC to ~10 Hz | ~20 Hz to 10 kHz (52 kHz Nyquist limit) |
+| Frequency range | DC to ~10 Hz | ~20 Hz to 10 kHz |
 | Readout | ADC code 0000 to 4095 | Vpp (mV) or frequency (Hz) |
 | Display | 640 x 480 VGA | 640 x 480 VGA, 12 x 8 grid |
 | ADC | LTC2308, 12-bit | LTC2308, 12-bit |
