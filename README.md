@@ -1,6 +1,6 @@
 # ece241-oscilloscope
  
-DE1-SoC FPGA Oscilloscope
+Watch the project demo [here](https://drive.google.com/file/d/1pR5l3sMhE6vfJcMB8xiCqkKCCqFwDy9x/view?usp=sharing).
  
 A two-mode digital oscilloscope built on the DE1-SoC board. It reads a signal through the on-board LTC2308 ADC, draws it on a 640 x 480 VGA monitor, and shows measurements on the HEX displays.
  
