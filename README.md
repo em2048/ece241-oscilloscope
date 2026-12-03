@@ -8,7 +8,7 @@ A two-mode digital oscilloscope built on the DE1-SoC board. It reads a signal th
 - AC mode (trigger): a stable, triggered waveform on a grid, with Vpp and frequency readings.
 ## 1. Setup
  
-Program the board, then press KEY[0] once to reset.
+Press KEY[0] once to reset (active-low reset).
  
 | Input limits | Value |
 |---|---|
